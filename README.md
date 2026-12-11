@@ -1,173 +1,230 @@
-INSTALLATION D'UN SERVEUR GLPI SUR DEBIAN
-==========================================
-
-Sources : tutoriel IT-Connect « Installation pas-à-pas de GLPI sur Debian »
-Contexte : VM Debian sous virt-manager, hôte Linux (Zorin OS), réseau en pont
-
-Objectif : installer GLPI sur une VM Debian dont la carte réseau est en pont,
-pour qu'elle ait une IP directement sur le réseau local (192.168.x.x).
-
-Paramètres utilisés dans ce document :
-  - Base de données : glpi_tssr
-  - Utilisateur SQL  : glpi_adm
-  - Site Apache      : glpi_tssr
-  - Version de PHP   : 8.4 (Debian 13)
-
-
-ÉTAPE 1 — Réseau de la VM en pont
----------------------------------
-Sur l'hôte, dans virt-manager : ouvrir le matériel réseau de la VM,
-choisir « Périphérique pont » et indiquer le nom du pont (ici virbr0).
-Sans ça, la VM reste en NAT avec une IP privée qui n'est pas sur le réseau local.
-
+# Installation d'un serveur GLPI sur Debian
+ 
+**Source :** tutoriel IT-Connect « Installation pas-à-pas de GLPI sur Debian »
+**Contexte :** VM Debian sous virt-manager, hôte Linux (Zorin OS), réseau en pont
+ 
+**Objectif :** installer GLPI sur une VM Debian dont la carte réseau est en pont, pour qu'elle ait une IP directement sur le réseau local (192.168.x.x).
+ 
+| Paramètre | Valeur |
+|---|---|
+| Base de données | glpi_tssr |
+| Utilisateur SQL | glpi_adm |
+| Site Apache | glpi_tssr |
+| Version de PHP | 8.4 (Debian 13) |
+ 
+---
+ 
+## Étape 1 — Réseau de la VM en pont
+ 
+Sur l'hôte, dans virt-manager : ouvrir le matériel réseau de la VM, choisir « Périphérique pont » et indiquer le nom du pont (ici virbr0). Sans ça, la VM reste en NAT avec une IP privée qui n'est pas sur le réseau local.
+ 
 Vérifier sur l'hôte que le pont existe :
-  ip link show type bridge
-
+ 
+```
+ip link show type bridge
+```
+ 
 Redémarrer la VM, puis vérifier dans la VM qu'elle a bien une IP en 192.168.x.x :
-  ip a
-
-
-ÉTAPE 2 — Mise à jour du système
---------------------------------
-  sudo apt update && sudo apt upgrade -y
-
+ 
+```
+ip a
+```
+ 
+## Étape 2 — Mise à jour du système
+ 
+```
+sudo apt update && sudo apt upgrade -y
+```
+ 
 (Facultatif) Supprimer l'interface graphique, inutile sur un serveur :
-  sudo apt purge task-gnome-desktop gnome-shell
-  sudo apt autoremove
-
-
-ÉTAPE 3 — Installer Apache2, PHP-FPM et MariaDB
------------------------------------------------
-  sudo apt install apache2 php-fpm mariadb-server -y
-
+ 
+```
+sudo apt purge task-gnome-desktop gnome-shell
+sudo apt autoremove
+```
+ 
+## Étape 3 — Installer Apache2, PHP-FPM et MariaDB
+ 
+```
+sudo apt install apache2 php-fpm mariadb-server -y
+```
+ 
 Extensions PHP nécessaires à GLPI :
-  sudo apt install php-{curl,gd,intl,mysql,zip,bcmath,mbstring,xml,bz2,ldap} -y
-
-
-ÉTAPE 4 — Base de données
--------------------------
+ 
+```
+sudo apt install php-{curl,gd,intl,mysql,zip,bcmath,mbstring,xml,bz2,ldap} -y
+```
+ 
+## Étape 4 — Base de données
+ 
 Sécuriser MariaDB (mot de passe root, suppression des comptes anonymes...) :
-  sudo mariadb-secure-installation
-
+ 
+```
+sudo mariadb-secure-installation
+```
+ 
 Se connecter à MariaDB :
-  sudo mariadb -u root -p
-
+ 
+```
+sudo mariadb -u root -p
+```
+ 
 Créer la base et un utilisateur qui n'a des droits que sur elle :
-  CREATE DATABASE glpi_tssr;
-  GRANT ALL PRIVILEGES ON glpi_tssr.* TO 'glpi_adm'@'localhost' IDENTIFIED BY 'MotDePasseRobuste';
-  FLUSH PRIVILEGES;
-  EXIT;
-
-
-ÉTAPE 5 — Télécharger GLPI
---------------------------
-Vérifier d'abord la dernière version sur :
-https://github.com/glpi-project/glpi/releases
-(11.0.4 utilisée pendant le TP, des versions plus récentes corrigent des failles)
-
-  cd /tmp
-  wget https://github.com/glpi-project/glpi/releases/download/11.0.4/glpi-11.0.4.tgz
-  sudo tar -xzvf glpi-11.0.4.tgz -C /var/www/
-
-
-ÉTAPE 6 — Droits et répertoires
--------------------------------
+ 
+```sql
+CREATE DATABASE glpi_tssr;
+GRANT ALL PRIVILEGES ON glpi_tssr.* TO 'glpi_adm'@'localhost' IDENTIFIED BY 'MotDePasseRobuste';
+FLUSH PRIVILEGES;
+EXIT;
+```
+ 
+## Étape 5 — Télécharger GLPI
+ 
+Vérifier d'abord la dernière version sur https://github.com/glpi-project/glpi/releases (11.0.4 utilisée pendant le TP, des versions plus récentes corrigent des failles).
+ 
+```
+cd /tmp
+wget https://github.com/glpi-project/glpi/releases/download/11.0.4/glpi-11.0.4.tgz
+sudo tar -xzvf glpi-11.0.4.tgz -C /var/www/
+```
+ 
+## Étape 6 — Droits et répertoires
+ 
 Donner les fichiers à www-data (l'utilisateur d'Apache) :
-  sudo chown -R www-data:www-data /var/www/glpi
-
-Sortir les dossiers sensibles de la racine web (recommandation de l'éditeur) :
-
-  Configuration
-    sudo mkdir /etc/glpi
-    sudo chown www-data /etc/glpi/
-    sudo mv /var/www/glpi/config /etc/glpi
-
-  Fichiers
-    sudo mkdir /var/lib/glpi
-    sudo chown www-data /var/lib/glpi/
-    sudo mv /var/www/glpi/files /var/lib/glpi
-
-  Logs
-    sudo mkdir /var/log/glpi
-    sudo chown www-data /var/log/glpi
-
+ 
+```
+sudo chown -R www-data:www-data /var/www/glpi
+```
+ 
+Sortir les dossiers sensibles de la racine web (recommandation de l'éditeur).
+ 
+Configuration :
+ 
+```
+sudo mkdir /etc/glpi
+sudo chown www-data /etc/glpi/
+sudo mv /var/www/glpi/config /etc/glpi
+```
+ 
+Fichiers :
+ 
+```
+sudo mkdir /var/lib/glpi
+sudo chown www-data /var/lib/glpi/
+sudo mv /var/www/glpi/files /var/lib/glpi
+```
+ 
+Logs :
+ 
+```
+sudo mkdir /var/log/glpi
+sudo chown www-data /var/log/glpi
+```
+ 
 Indiquer à GLPI où est la configuration :
-  sudo nano /var/www/glpi/inc/downstream.php
-
-  <?php
-  define('GLPI_CONFIG_DIR', '/etc/glpi/');
-  if (file_exists(GLPI_CONFIG_DIR . '/local_define.php')) {
-      require_once GLPI_CONFIG_DIR . '/local_define.php';
-  }
-
+ 
+```
+sudo nano /var/www/glpi/inc/downstream.php
+```
+ 
+```php
+<?php
+define('GLPI_CONFIG_DIR', '/etc/glpi/');
+if (file_exists(GLPI_CONFIG_DIR . '/local_define.php')) {
+    require_once GLPI_CONFIG_DIR . '/local_define.php';
+}
+```
+ 
 Indiquer où sont les fichiers et les logs :
-  sudo nano /etc/glpi/local_define.php
-
-  <?php
-  define('GLPI_VAR_DIR', '/var/lib/glpi/files');
-  define('GLPI_LOG_DIR', '/var/log/glpi');
-
-
-ÉTAPE 7 — Configurer Apache2 et PHP-FPM
----------------------------------------
+ 
+```
+sudo nano /etc/glpi/local_define.php
+```
+ 
+```php
+<?php
+define('GLPI_VAR_DIR', '/var/lib/glpi/files');
+define('GLPI_LOG_DIR', '/var/log/glpi');
+```
+ 
+## Étape 7 — Configurer Apache2 et PHP-FPM
+ 
 Créer le VirtualHost :
-  sudo nano /etc/apache2/sites-available/glpi_tssr.conf
-
-  <VirtualHost *:80>
-      ServerName glpi_tssr
-      DocumentRoot /var/www/glpi/public
-
-      <Directory /var/www/glpi/public>
-          Require all granted
-          RewriteEngine On
-
-          RewriteCond %{HTTP:Authorization} ^(.+)$
-          RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
-
-          RewriteCond %{REQUEST_FILENAME} !-f
-          RewriteRule ^(.*)$ index.php [QSA,L]
-      </Directory>
-
-      <FilesMatch \.php$>
-          SetHandler "proxy:unix:/run/php/php8.4-fpm.sock|fcgi://localhost/"
-      </FilesMatch>
-  </VirtualHost>
-
+ 
+```
+sudo nano /etc/apache2/sites-available/glpi_tssr.conf
+```
+ 
+```apache
+<VirtualHost *:80>
+    ServerName glpi_tssr
+    DocumentRoot /var/www/glpi/public
+ 
+    <Directory /var/www/glpi/public>
+        Require all granted
+        RewriteEngine On
+ 
+        RewriteCond %{HTTP:Authorization} ^(.+)$
+        RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+ 
+        RewriteCond %{REQUEST_FILENAME} !-f
+        RewriteRule ^(.*)$ index.php [QSA,L]
+    </Directory>
+ 
+    <FilesMatch \.php$>
+        SetHandler "proxy:unix:/run/php/php8.4-fpm.sock|fcgi://localhost/"
+    </FilesMatch>
+</VirtualHost>
+```
+ 
 Activer le site et les modules, désactiver le site par défaut :
-  sudo a2ensite glpi_tssr.conf
-  sudo a2dissite 000-default.conf
-  sudo a2enmod rewrite proxy_fcgi setenvif
-  sudo a2enconf php8.4-fpm
-
+ 
+```
+sudo a2ensite glpi_tssr.conf
+sudo a2dissite 000-default.conf
+sudo a2enmod rewrite proxy_fcgi setenvif
+sudo a2enconf php8.4-fpm
+```
+ 
 Sécuriser les cookies de session (sinon GLPI affiche un avertissement) :
-  sudo nano /etc/php/8.4/fpm/php.ini
-  -> passer la ligne session.cookie_httponly à : session.cookie_httponly = on
-
+ 
+```
+sudo nano /etc/php/8.4/fpm/php.ini
+```
+ 
+Modifier la ligne suivante :
+ 
+```
+session.cookie_httponly = on
+```
+ 
 Redémarrer les services :
-  sudo systemctl restart php8.4-fpm
-  sudo systemctl restart apache2
-
-
-ÉTAPE 8 — Installation depuis le navigateur
--------------------------------------------
-Depuis un poste du réseau local, ouvrir :
-  http://<IP-de-la-VM>/
-  (ou http://glpi_tssr/ si le nom est déclaré dans le DNS ou le fichier hosts)
-
+ 
+```
+sudo systemctl restart php8.4-fpm
+sudo systemctl restart apache2
+```
+ 
+## Étape 8 — Installation depuis le navigateur
+ 
+Depuis un poste du réseau local, ouvrir `http://IP-de-la-VM/` (ou `http://glpi_tssr/` si le nom est déclaré dans le DNS ou le fichier hosts).
+ 
 1. Choisir la langue, cliquer sur Installer.
 2. Vérifier que tous les prérequis sont validés.
-3. Connexion à la base :
-     Serveur SQL  : localhost
-     Utilisateur  : glpi_adm
-     Mot de passe : celui de l'étape 4
+3. Renseigner la connexion à la base :
+   - Serveur SQL : localhost
+   - Utilisateur : glpi_adm
+   - Mot de passe : celui de l'étape 4
 4. Sélectionner la base glpi_tssr et terminer l'assistant.
-
-Compte administrateur par défaut : glpi / glpi
-
-
-ÉTAPE 9 — Sécuriser après l'installation
-----------------------------------------
-- Changer le mot de passe des 4 comptes par défaut : glpi, tech, normal, post-only
-  (ou désactiver ceux qui ne servent pas).
+ 
+Compte administrateur par défaut : **glpi / glpi**
+ 
+## Étape 9 — Sécuriser après l'installation
+ 
+- Changer le mot de passe des 4 comptes par défaut : glpi, tech, normal, post-only (ou désactiver ceux qui ne servent pas).
 - Supprimer le fichier d'installation :
-    sudo rm /var/www/glpi/install/install.php
+ 
+```
+sudo rm /var/www/glpi/install/install.php
+```
+ 
