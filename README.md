@@ -1,34 +1,36 @@
 # Installation d'un serveur GLPI sur Debian
  
 **Source :** tutoriel IT-Connect « Installation pas-à-pas de GLPI sur Debian »
-**Contexte :** VM Debian sous virt-manager, hôte Linux (Zorin OS), réseau en pont
+**Contexte :** VM Debian 13 sous virt-manager (KVM), hôte Linux (Zorin OS), réseau NAT libvirt (virbr0)
  
-**Objectif :** installer GLPI sur une VM Debian dont la carte réseau est en pont, pour qu'elle ait une IP directement sur le réseau local (192.168.x.x).
+**Objectif :** installer et sécuriser un serveur GLPI (gestion de parc et de tickets) sur une VM Debian, accessible depuis l'hôte par son IP (192.168.122.x).
  
 | Paramètre | Valeur |
 |---|---|
 | Base de données | glpi_tssr |
 | Utilisateur SQL | glpi_adm |
-| Site Apache | glpi_tssr |
+| Site Apache | glpi-tssr |
 | Version de PHP | 8.4 (Debian 13) |
  
 ---
  
-## Étape 1 — Réseau de la VM en pont
+## Étape 1 — Réseau de la VM
  
-Sur l'hôte, dans virt-manager : ouvrir le matériel réseau de la VM, choisir « Périphérique pont » et indiquer le nom du pont (ici virbr0). Sans ça, la VM reste en NAT avec une IP privée qui n'est pas sur le réseau local.
+La VM utilise le réseau NAT par défaut de libvirt (pont virtuel virbr0, plage 192.168.122.0/24). Elle reçoit une IP par DHCP et reste joignable depuis l'hôte.
  
-Vérifier sur l'hôte que le pont existe :
+Vérifier sur l'hôte que le réseau par défaut est actif :
  
 ```
-ip link show type bridge
+sudo virsh net-list --all
 ```
  
-Redémarrer la VM, puis vérifier dans la VM qu'elle a bien une IP en 192.168.x.x :
+Vérifier dans la VM qu'elle a bien une IP en 192.168.122.x :
  
 ```
 ip a
 ```
+ 
+> Pour rendre GLPI accessible aux autres postes du réseau local, il faudrait un vrai pont (br0 relié à la carte physique de l'hôte) à la place du NAT.
  
 ## Étape 2 — Mise à jour du système
  
@@ -152,12 +154,12 @@ define('GLPI_LOG_DIR', '/var/log/glpi');
 Créer le VirtualHost :
  
 ```
-sudo nano /etc/apache2/sites-available/glpi_tssr.conf
+sudo nano /etc/apache2/sites-available/glpi-tssr.conf
 ```
  
 ```apache
 <VirtualHost *:80>
-    ServerName glpi_tssr
+    ServerName glpi-tssr
     DocumentRoot /var/www/glpi/public
  
     <Directory /var/www/glpi/public>
@@ -180,7 +182,7 @@ sudo nano /etc/apache2/sites-available/glpi_tssr.conf
 Activer le site et les modules, désactiver le site par défaut :
  
 ```
-sudo a2ensite glpi_tssr.conf
+sudo a2ensite glpi-tssr.conf
 sudo a2dissite 000-default.conf
 sudo a2enmod rewrite proxy_fcgi setenvif
 sudo a2enconf php8.4-fpm
@@ -207,7 +209,7 @@ sudo systemctl restart apache2
  
 ## Étape 8 — Installation depuis le navigateur
  
-Depuis un poste du réseau local, ouvrir `http://IP-de-la-VM/` (ou `http://glpi_tssr/` si le nom est déclaré dans le DNS ou le fichier hosts).
+Depuis l'hôte, ouvrir `http://IP-de-la-VM/` (ou `http://glpi-tssr/` si le nom est déclaré dans le fichier hosts).
  
 1. Choisir la langue, cliquer sur Installer.
 2. Vérifier que tous les prérequis sont validés.
@@ -228,3 +230,10 @@ Compte administrateur par défaut : **glpi / glpi**
 sudo rm /var/www/glpi/install/install.php
 ```
  
+## Fichiers de configuration
+ 
+Le dossier `config/` contient les fichiers utilisés pendant le TP :
+ 
+- `glpi-tssr.conf` : VirtualHost Apache de GLPI
+- `interfaces` : configuration réseau de la VM (DHCP sur ens3)
+- `php-reglages.txt` : php.ini de PHP-FPM (ligne modifiée : `session.cookie_httponly = on`)
